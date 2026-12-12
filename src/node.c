@@ -608,7 +608,7 @@ node_parse_file(parser_state* p, const char* fname)
   FILE* fp = fopen(fname, "rb");
   if (fp == NULL) {
     perror("fopen");
-    return 0;
+    return 1;
   }
   p->fname = fname;
   r = node_parse_input(p, fp, fname);

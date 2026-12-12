@@ -983,7 +983,7 @@ exec_fwrite(strm_stream* strm, int argc, strm_value* args, strm_value* ret)
   char buf[7];
 
   strm_get_args(strm, argc, args, "S", &path);
-  fd = open(strm_str_cstr(path, buf), O_WRONLY|O_CREAT, 0644);
+  fd = open(strm_str_cstr(path, buf), O_WRONLY|O_CREAT|O_TRUNC, 0644);
   if (fd < 0) return STRM_NG;
   *ret = strm_io_new(fd, STRM_IO_WRITE);
   return STRM_OK;
