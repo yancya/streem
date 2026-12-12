@@ -48,7 +48,10 @@ $(TARGET) : $(OBJS)
 clean :
 	rm -f y.output y.tab.c y.tab.h
 	rm -f lex.yy.c lex.yy.h
-	rm -f *.d *.o $(TARGET)
+	rm -f *.d *.o $(TARGET) $(TOP)/bin/streem-io-test
 .PHONY : clean
 
 -include $(DEPS)
+
+$(TOP)/bin/streem-io-test: $(filter-out io.o,$(OBJS)) $(TOP)/test/io_faults.c io.c
+	$(CC) $(CFLAGS) $(LDFLAGS) $(filter-out io.c,$^) -o $@ $(LIBS)

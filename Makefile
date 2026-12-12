@@ -13,3 +13,7 @@ all clean:
 
 test : all
 	$(TARGET) -c $(TESTS)
+ifneq (Windows_NT,$(OS))
+	$(MAKE) -C src ../bin/streem-io-test
+	ruby test/io.rb $(TARGET) bin/streem-io-test
+endif

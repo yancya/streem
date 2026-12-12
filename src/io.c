@@ -168,7 +168,12 @@ read_cb(strm_stream* strm, strm_value data)
     if (b->buf < b->end) {
       strm_value s = read_str(b->beg, b->end-b->beg);
       b->beg = b->end = b->buf;
-      strm_io_emit(strm, s, b->fd, read_cb);
+      if (strm->flags & STRM_IO_NOWAIT) {
+        strm_emit(strm, s, read_cb);
+      }
+      else {
+        strm_io_emit(strm, s, b->fd, read_cb);
+      }
     }
     else {
       strm_io_stop(strm, b->fd);
@@ -205,7 +210,7 @@ readline_cb(strm_stream* strm, strm_value data)
     }
   }
   else {
-    if (len < sizeof(b->buf)) {
+    if (len < BUFSIZ) {
       memmove(b->buf, b->beg, len);
       b->beg = b->buf;
       b->end = b->beg + len;
@@ -219,7 +224,7 @@ readline_cb(strm_stream* strm, strm_value data)
     return STRM_OK;
   }
   s = read_str(b->beg, len);
-  b->beg += len + 1;
+  b->beg = p ? p + 1 : b->end;
   strm_emit(strm, s, readline_cb);
   return STRM_OK;
 }
@@ -267,6 +272,7 @@ strm_readio(strm_io io)
 #ifdef STRM_IO_MMAP
       void* map = mmap(NULL, st.st_size, PROT_READ, MAP_PRIVATE, buf->fd, 0);
       if (map == MAP_FAILED) {
+        cb = read_cb;
         buf->beg = buf->end = buf->buf;
       }
       else {
@@ -309,8 +315,19 @@ write_cb(strm_stream* strm, strm_value data)
   buf[0].iov_len = strm_str_len(p);
   buf[1].iov_base = (void*)"\n";
   buf[1].iov_len = 1;
-  if (writev(fileno(d->f), buf, 2) < 0) {
-    return STRM_NG;
+  struct iovec *next = buf;
+  while (next < buf + 2) {
+    ssize_t n = writev(fileno(d->f), next, buf + 2 - next);
+    if (n < 0 && errno == EINTR) continue;
+    if (n <= 0) return STRM_NG;
+    while (next < buf + 2 && (size_t)n >= next->iov_len) {
+      n -= next->iov_len;
+      next++;
+    }
+    if (n > 0) {
+      next->iov_base = (char*)next->iov_base + n;
+      next->iov_len -= n;
+    }
   }
 #else
   fwrite(strm_str_ptr(p), strm_str_len(p), 1, d->f);
